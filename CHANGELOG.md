@@ -5,7 +5,7 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Since 1.0.0, a minor version adds and never breaks (README,
 "Versioning and stability"); before it, a minor version could change the API.
 
-## [1.7.1] - Unreleased
+## [1.7.1] - 2026-12-01
 
 ### Documentation
 
@@ -20,7 +20,7 @@ All notable changes to this package are recorded here. The format follows
 - The canary for that case expects the failure from DuckDB 2.0.0 only (`npm run check:duckdb` failed on 2.0.1, which
   fixes it), so a later release that fails again is noticed.
 
-## [1.7.0] - Unreleased
+## [1.7.0] - 2026-11-17
 
 ### Added
 
