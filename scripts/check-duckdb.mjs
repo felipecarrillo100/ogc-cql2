@@ -18,7 +18,7 @@ const ACTIONS = [
   [/is DuckDB/, "the engine isn't the one expected: check the installed package"],
   [/R-tree index is used/, "the R-tree is no longer used for one of the literal forms: check duckdbIntersects"],
   [/ST_GeomFromWKB/, "bad WKB no longer fails the query: TRY(…) may go (duckdbIntersects)"],
-  [/covering on a table with an R-tree index/, "the covering now works on an indexed table: lift the limitation (SqlColumn.covering, README, docs/architecture.md)"],
+  [/covering on a table with an R-tree index/, "a covering on an indexed table: 2.0.0 must fail, every other engine must answer. If a later release fails, the bug (duckdb-spatial #906) is back: document it again (SqlColumn.covering, docs/guide/duckdb.md, docs/architecture.md)"],
   [/covering by itself/, "DuckDB now uses the covering by itself: the comparisons may become unnecessary (SqlColumn.covering, docs)"],
   [/ST_Intersects alone without an index/, "the gap closed: no engine option needed (docs/architecture.md)"],
 ];

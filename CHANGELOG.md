@@ -5,6 +5,21 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Since 1.0.0, a minor version adds and never breaks (README,
 "Versioning and stability"); before it, a minor version could change the API.
 
+## [1.7.1] - Unreleased
+
+### Documentation
+
+- **A covering on a table with an R-tree index:** `SqlColumn.covering`'s comment and the DuckDB guide said DuckDB 2.0
+  fails on such a table. Only DuckDB 2.0.0 does (duckdb-spatial #906); 1.4, 1.5 and 2.0.1 or later answer it, exactly
+  (98 filters against `evaluate` with GEOS, on 2.0.1: no difference). No change in the SQL `toSql` writes. On 2.0.x
+  a bbox across the antimeridian is planned without the R-tree when a covering is given (still exact); on 1.5.4 it
+  uses the index. The measurements are in `docs/duckdb-covering-research.md`.
+
+### Tests
+
+- The canary for that case expects the failure from DuckDB 2.0.0 only (`npm run check:duckdb` failed on 2.0.1, which
+  fixes it), so a later release that fails again is noticed.
+
 ## [1.7.0] - Unreleased
 
 ### Added

@@ -409,7 +409,7 @@ each), and canaries state what the dialect relies on. Each fails when a DuckDB r
 | Canary | When it fails |
 |---|---|
 | plain `ST_GeomFromWKB` fails the query on bytes that aren't WKB | `TRY(…)` may go |
-| DuckDB 2.0 and later fail on a covering for a table with an R-tree index (1.4 and 1.5 answer it) | lift the limitation (`SqlColumn.covering`, README) |
+| DuckDB 2.0.0 fails on a covering for a table with an R-tree index (1.4, 1.5 and 2.0.1 or later answer it) | a release other than 2.0.0 fails: the bug is back, document it again (`SqlColumn.covering`, guide) |
 | DuckDB 2.0 skips no row group of a GeoParquet 1.1 file from its covering by itself | the covering's comparisons may become unnecessary |
 | on DuckDB 2.0, `ST_Intersects` alone is more than 3× slower than with `ST_Intersects_Extent`, without an index (a timing: it only reports the ratio, and fails on it only with `CQL2_CANARY_TIMING=1`, so the machine's load can't fail a test run. The 3× is macOS's: Linux arm64 measured 1.2–1.9× on 2026-11-01, on DuckDB 1.5.4 and 2.0, so the weekly CI run only reports it) | the gap closed: no engine option needed. If it persists through releases, it is the evidence for an explicit engine option (none is planned; `toSql` never sees the connection, and the runtime isn't the engine version) |
 
@@ -425,7 +425,9 @@ DuckDB-WASM's `latest` (1.33.1-dev57.0) shipping DuckDB 1.5.4, which passes ever
 indexed table: that works there, so the failure is DuckDB 2.0's alone. Its profile doesn't count row groups, so the
 canary on the covering can't tell there. Measured on 2026-11-01: with a covering on an R-tree-indexed table, DuckDB
 1.5.4, 1.5.6 and DuckDB-WASM 1.33.1-dev57.0 select what `evaluate` selects for every spatial filter, still through the
-index; 2.0.0 still fails. The canary expects the failure from DuckDB 2.0 on only.
+index; 2.0.0 still fails. It was duckdb-spatial #906, fixed in 2.0.1 (PR #907, merged 2026-11-02): measured on
+2026-12-01, 98 filters select what `evaluate` selects with GEOS on 2.0.1 (`docs/duckdb-covering-research.md`). The
+canary expects the failure from DuckDB 2.0.0 only.
 
 The `oracle` dialect (since 1.5.0), for Oracle Database 23ai and later (it needs SQL's BOOLEAN), with Oracle Spatial:
 
@@ -643,7 +645,8 @@ filter selects). The server never knows which store it talks to.
     - Ubuntu 26.04, because 24.04's SpatiaLite is built with GEOS 3.12, older than the 3.13 that GeometryCollection
       literals need.
   - **`.github/workflows/duckdb.yml`:** `check:duckdb` every Monday, and by hand. A failed run says what to update,
-    e.g. when DuckDB 2.0 no longer fails on a covering on an R-tree-indexed table (duckdb-spatial #906).
+    e.g. when a DuckDB release fails again on a covering on an R-tree-indexed table (duckdb-spatial #906, fixed in
+    2.0.1).
   - **Local, before a release:** the PostGIS version matrix (PostgreSQL 13–18, PostGIS 3.1–3.7, amd64 and arm64), the
     Chrome checks (DuckDB-WASM, `fromText`) and mutations.
 
