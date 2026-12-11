@@ -210,7 +210,11 @@ as it is in CQL2-JSON: `invalid-filter`, naming the class. Text that isn't CQL2-
   polygon of the other (one vertex per component tells, once no boundaries meet). Orientation is exact: Shewchuk's
   `orient2d`, as ported in robust-predicates (public domain), copied with types into `src/evaluate/orient2d.ts` and
   checked identical to the original on 1,000,000 inputs. A box across the antimeridian is two boxes. Each feature
-  geometry's bounding box is computed once (cached per object) and tested first. `S_DISJOINT` is its negation.
+  geometry's bounding box is computed once (cached per object) and tested first. Each polygon also keeps its own
+  box, so a point or a segment skips the polygons it can't touch, and a ring of 64 vertices or more an index of its
+  edges by horizontal band (about √n bands, built when first needed), so a point tests only the edges at its own
+  height, whatever the ring's size (a country's boundary: milliseconds for thousands of points, instead of seconds).
+  The decisions are the same as the plain scan. `S_DISJOINT` is its negation.
 - **The other relations (Spatial Functions, since 0.10.0)** need an engine the application plugs in
   (`spatialEngine`); without one the class is `unsupported`, `S_DISJOINT` included (with one, it stays the negation of
   the package's own `S_INTERSECTS`). The engine only computes DE-9IM matrices (`prepare(literal)`

@@ -5,6 +5,23 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Since 1.0.0, a minor version adds and never breaks (README,
 "Versioning and stability"); before it, a minor version could change the API.
 
+## [1.7.2] - 2026-12-10
+
+### Performance
+
+- **`S_INTERSECTS` in memory, with a large literal:** `evaluate` and `toPredicate` tested a point against every
+  segment and every polygon of the literal, so the time grew with the literal's whole vertex count: 2,000 points
+  against a 50-polygon, 195,000-vertex MultiPolygon (a country's regions) took 3.4 s in Chrome and 8.5 s in Firefox.
+  Each polygon now has its own bounding box, and a ring of 64 vertices or more an index of its edges by latitude band,
+  prepared once per literal, so a point looks only at the edges near it. The same 2,000 points, through
+  `toPredicate`, literal preparation included: 3.4 s → 34 ms in Chrome 158, 8.5 s → 47 ms in Firefox 160, 6.0 s →
+  42 ms in Node 24; against one 24,000-vertex polygon, 154 ms → 13 ms. A line or polygon feature skips the literal's
+  polygons whose box it doesn't touch: 300 small polygons against the same literal, 4.9 s → 0.45 s, 300 lines,
+  12.0 s → 0.95 s (Node). The answers are unchanged: boundaries included, exact orientation, checked against the
+  previous code on 262,200 generated cases and against a plain reference in the test suite. The SQLite engine's
+  `cql2_intersects` shares the code and gains the same.
+- Asked for by an application that filters features on a map with `toPredicate`.
+
 ## [1.7.1] - 2026-12-01
 
 ### Documentation
