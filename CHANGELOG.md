@@ -5,6 +5,25 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Since 1.0.0, a minor version adds and never breaks (README,
 "Versioning and stability"); before it, a minor version could change the API.
 
+## [1.7.3] - 2026-12-23
+
+### Performance
+
+- **Reading a large geometry literal (`fromText`):** every number, sign and parenthesis of a literal became a token
+  before the geometry was built. A literal in the plain shape is now read where it stands, and a number of 15
+  significant digits or fewer is converted in the same pass (one exact division or multiplication). A
+  1,000,000-vertex polygon (22 MB of text): 429 ms → 135 ms in Node 24, 509 → 192 ms in Node 22, 400 → 175 ms in
+  Chrome 159, 303 → 118 ms in Firefox 162; across polygons, multipolygons and Z, 2.3 to 5 times faster (1.5 to 2.2
+  times with 17-digit numbers), now 1 to 2.3 times `JSON.parse` of the same geometry. Peak memory while reading
+  that polygon: 527 MB → 153 MB (Node 24), against 119 MB for `JSON.parse`.
+- **Writing one (`toText`, and the `sqlite` dialect's literals with SpatiaLite):** 1.2 to 1.8 times faster; the same
+  polygon, 433 → 341 ms in Node 24, 270 → 213 ms in Chrome, 336 → 192 ms in Firefox. `textProblem` on a geometry no
+  longer gathers its positions (2.4 ms → 0.2 ms per 100,000 vertices).
+- Nothing else changes: what is accepted, returned (every number to the bit), refused (the same error at the same
+  position) and written is what 1.7.2 gives, compared build against build on 17,254 texts of the package's own,
+  300,000 generated texts, 500,000 generated numbers and 433,630 writer cases in Node 22 and 24, and on a subset in
+  Chrome and Firefox, with no difference; the test suite keeps the comparison, the reader's token path as reference.
+
 ## [1.7.2] - 2026-12-10
 
 ### Performance

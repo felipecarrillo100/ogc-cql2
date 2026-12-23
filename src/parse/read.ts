@@ -6,6 +6,7 @@
  */
 import { Cql2Error } from "../core/errors.js";
 import { IDENTIFIER, IDENTIFIER_AT, KEYWORDS, NOT_A_CHARACTER, WHITESPACE_AT } from "../core/grammar.js";
+import { GEOMETRIES, scanSpatial } from "./spatial.js";
 
 // --- Tokens ------------------------------------------------------------------------------------------------------
 
@@ -18,6 +19,8 @@ interface Token {
   readonly raw: string;
   /** Where it starts, as a UTF-16 index. */
   readonly start: number;
+  /** On a geometry's or BBOX's keyword whose literal was read in place (`spatial.ts`): its value. The literal has no tokens. */
+  readonly spatial?: unknown;
 }
 
 /** Text that isn't CQL2-text: where, and what the grammar expected there. */
@@ -40,7 +43,8 @@ const PUNCTUATION = "(),=<>+-*/%^";
 /** Keywords are compared in ASCII upper case only: ABNF's case-insensitivity is US-ASCII's. */
 const asciiUpper = (word: string) => word.replace(/[a-z]+/g, (s) => s.toUpperCase());
 
-function tokenize(text: string): Token[] {
+/** `inPlace` false reads every geometry literal through its tokens: the same result, for the tests to compare. */
+function tokenize(text: string, inPlace: boolean): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   for (;;) {
@@ -93,6 +97,15 @@ function tokenize(text: string): Token[] {
       // property name anywhere else.
       WHITESPACE_AT.lastIndex = i;
       const keyword = KEYWORDS.has(upper) && (upper !== "INTERVAL" || text[WHITESPACE_AT.test(text) ? WHITESPACE_AT.lastIndex : i] === "(");
+      if (inPlace && keyword && (GEOMETRIES.has(upper) || upper === "GEOMETRYCOLLECTION" || upper === "BBOX")) {
+        // A literal in the plain shape is read here, in place; any other through its tokens, below.
+        const literal = scanSpatial(text, i, upper);
+        if (literal) {
+          tokens.push({ kind: "keyword", text: upper, raw: word[0], start, spatial: literal.value });
+          i = literal.end;
+          continue;
+        }
+      }
       tokens.push(keyword ? { kind: "keyword", text: upper, raw: word[0], start } : { kind: "word", text: word[0], raw: word[0], start });
       continue;
     }
@@ -165,7 +178,6 @@ interface Node {
   readonly grouped?: boolean;
 }
 
-const GEOMETRIES = new Set(["POINT", "LINESTRING", "POLYGON", "MULTIPOINT", "MULTILINESTRING", "MULTIPOLYGON"]);
 /** The standard's JSON spells these in camel case; the other operators are its keyword in lower case. */
 const OP_NAMES: Readonly<Record<string, string>> = {
   T_STARTEDBY: "t_startedBy", T_FINISHEDBY: "t_finishedBy", T_METBY: "t_metBy", T_OVERLAPPEDBY: "t_overlappedBy",
@@ -525,7 +537,7 @@ class Parser {
       return { json: { interval: [start, end] }, kind: "value" };
     }
     if (GEOMETRIES.has(keyword) || keyword === "GEOMETRYCOLLECTION" || keyword === "BBOX") {
-      return { json: this.spatialInstance(token), kind: "value" };
+      return { json: token.spatial !== undefined ? token.spatial : this.spatialInstance(token), kind: "value" };
     }
     if (/^[STA]_/.test(keyword)) {
       // `spatialPredicate`, `temporalPredicate`, `arrayPredicate`: `function "(" expression "," expression ")"`.
@@ -599,6 +611,7 @@ class Parser {
       const geometries = this.list(() => {
         const member = this.next();
         if (member.kind !== "keyword" || !GEOMETRIES.has(member.text)) this.fail("a geometry (POINT, LINESTRING, POLYGON or a MULTI…)", member);
+        if (member.spatial !== undefined) return member.spatial;
         this.optionalZ();
         return this.geometryText(member);
       });
@@ -687,12 +700,15 @@ class Parser {
 /**
  * CQL2-text as CQL2-JSON, unchecked against the profile.
  *
+ * `inPlace` is for the tests: false reads geometry literals through their tokens instead of in place (`spatial.ts`),
+ * with the same result.
+ *
  * @throws Cql2Error `invalid-text`, with `details.position` and `details.expected`.
  */
-export function readText(text: string): unknown {
+export function readText(text: string, inPlace = true): unknown {
   if (typeof text !== "string") throw new Cql2Error("invalid-text", "CQL2-text is a string.", "", { position: 0, expected: "a string" });
   try {
-    return new Parser(tokenize(text)).filter();
+    return new Parser(tokenize(text, inPlace)).filter();
   } catch (error) {
     if (error instanceof ParseError) {
       const near = JSON.stringify(text.slice(Math.max(0, error.position - 20), error.position + 20));

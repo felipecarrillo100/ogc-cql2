@@ -15,7 +15,7 @@ import type {
   SpatialLiteral, TemporalOperand,
 } from "../core/types.js";
 import { assertValid } from "../validate/index.js";
-import { positionsOf, wkt, wktNumber as number } from "../core/wkt.js";
+import { mixedDimensions, wkt, wktNumber as number } from "../core/wkt.js";
 
 /** Whether `name` is an `identifier` of the CQL2 grammar: the only names CQL2-text can reference a property by. */
 export function isIdentifier(name: string): boolean {
@@ -78,10 +78,7 @@ export function textProblem(filter: Cql2Filter): TextProblem | undefined {
       return undefined;
     }
     if (typeof x !== "object" || x === null) return undefined;
-    if ("coordinates" in x && "type" in x) {
-      const dimensions = new Set(positionsOf(x as Geometry).map((p) => p.length));
-      return dimensions.size > 1 ? { problem: "mixed-dimensions", path } : undefined;
-    }
+    if ("coordinates" in x && "type" in x) return mixedDimensions(x as Geometry) ? { problem: "mixed-dimensions", path } : undefined;
     if ("property" in x) {
       return isIdentifier((x as PropertyRef).property) ? undefined : { problem: "property-name", path };
     }
