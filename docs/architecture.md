@@ -156,7 +156,9 @@ as it is in CQL2-JSON: `invalid-filter`, naming the class. Text that isn't CQL2-
 - **The reader:** a tokenizer and a hand-written recursive descent, one function per BNF rule, named as in the BNF
   (`src/parse/read.ts`, internal; `src/parse/index.ts` adds the profile check). One pass, no backtracking: a `(`
   opens a group or an array, decided by what follows. The whole text must be one `booleanExpression`; anything left
-  over is refused.
+  over is refused. A geometry literal (or BBOX) in the plain shape is read where it stands, by character, without
+  tokens (`src/parse/spatial.ts`, since 1.7.3); at anything else, a refusal included, it steps aside and the literal
+  is read through the tokens, so what is accepted, returned and refused is the same either way.
 - **What the grammar settles, read as it says:**
   - keywords are case-insensitive (ASCII letters only, as ABNF);
   - a keyword is always the keyword: a property named like one is written in double quotes, and only an identifier
@@ -167,7 +169,9 @@ as it is in CQL2-JSON: `invalid-filter`, naming the class. Text that isn't CQL2-
     pattern `\%` and `\_` stay as they are (the pattern's own escapes). Any other backslash, and a character outside
     `character`, is refused;
   - numbers as the grammar writes them (`1.`, `.5`, `+1`, exponents with `E` or `e`), read with `Number()` (exact to
-    the nearest double: the same as correctly rounded conversion on 200,000 decimal strings);
+    the nearest double: the same as correctly rounded conversion on 200,000 decimal strings). In a literal read in
+    place, a number of 15 significant digits or fewer and a power of ten within ±22 is one exact division or
+    multiplication (Clinger's fast path), the same double;
   - `x NOT LIKE`, `x NOT BETWEEN`, `x NOT IN` and `x IS NOT NULL` are `{"op": "not", …}`, as the standard's JSON
     writes them; `BETWEEN` takes the next `AND`; one `NOT` per factor (`NOT (NOT …)` for two);
   - geometries as GeoJSON, `Z` optional (Requirement 26: the coordinates tell the dimension), `BBOX(…)` as `{bbox}`,
